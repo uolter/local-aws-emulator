@@ -54,7 +54,7 @@ resource "aws_iam_role_policy_attachment" "lambda_logs_attach" {
 resource "aws_lambda_function" "hello_lambda" {
   function_name = "hello_world_lambda"
   # We rely on the zip file being created by a local process beforehand
-  filename = "build/lambda_function.zip" 
+  filename = "../apps/build/lambda_function.zip"
   handler = "lambda_function.lambda_handler"
   runtime = "python3.10" 
   # We use a placeholder hash, as programmatic creation is impossible in this environment.

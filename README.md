@@ -53,34 +53,67 @@ in the named `aws_config` volume shared with StackPort.
 ## Terraform example
 
 The Terraform configuration is in `terraform/`. It points IAM, STS, and Lambda
-requests at `https://127.0.0.1:9297` in `us-east-1`. From the repository root,
-prepare the archive at the path expected by `terraform/main.tf`, then initialize
-and inspect the configuration:
+requests at `https://127.0.0.1:9297` in `us-east-1`. The emulator writes its
+credentials and CA certificate inside the container. From the repository root,
+copy them to your home directory and configure the AWS CLI/SDK environment.
+Ensure the Lambda deployment archive exists at `apps/build/lambda_function.zip`,
+the path currently referenced by `terraform/main.tf`:
 
 ```sh
-mkdir -p terraform/build
-cp apps/src/build/lambda_function.zip terraform/build/lambda_function.zip
+mkdir -p "$HOME/.aws/emulator/9297"
+
+docker cp docker_aws-emulator_1:/home/emulator/.aws/emulator/9297/emulator_credentials \
+  "$HOME/.aws/emulator/9297/emulator_credentials"
+docker cp docker_aws-emulator_1:/home/emulator/.aws/emulator/9297/config \
+  "$HOME/.aws/emulator/9297/config"
+docker cp docker_aws-emulator_1:/home/emulator/.aws/emulator/9297/ca.pem \
+  "$HOME/.aws/emulator/9297/ca.pem"
+
+# Use only the emulator's credentials, not credentials for real AWS.
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE AWS_DEFAULT_PROFILE \
+  AWS_WEB_IDENTITY_TOKEN_FILE AWS_ROLE_ARN AWS_ROLE_SESSION_NAME \
+  AWS_CONTAINER_CREDENTIALS_RELATIVE_URI AWS_CONTAINER_CREDENTIALS_FULL_URI \
+  AWS_CONTAINER_AUTHORIZATION_TOKEN
+export AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/emulator/9297/emulator_credentials"
+export AWS_CONFIG_FILE="$HOME/.aws/emulator/9297/config"
+export AWS_CA_BUNDLE="$HOME/.aws/emulator/9297/ca.pem"
+export AWS_ENDPOINT_URL="https://127.0.0.1:9297"
+export AWS_REGION=us-east-1
+export AWS_DEFAULT_REGION=us-east-1
+export AWS_EC2_METADATA_DISABLED=true
+
 cd terraform
 terraform init
 terraform plan
 ```
 
-The Lambda resource expects the handler `lambda_function.lambda_handler` and a
-Python 3.10 deployment package. The checked-in archive is at
-`apps/src/build/lambda_function.zip`; replace or rebuild it if you change the
-handler. The Terraform configuration currently uses a fixed placeholder
-`source_code_hash`, so update it to the archive's actual hash if Terraform needs
-to detect package changes. Review the plan before applying it to the local
-emulator:
+The example uses the container name `docker_aws-emulator_1`; if yours differs,
+find it with `docker ps` and substitute that name in the `docker cp` commands.
+The copied credentials and `ca.pem` are specific to the current emulator run;
+copy them again after restarting the emulator. Keep these files private and do
+not commit them. The AWS CLI can be used to verify the setup with
+`aws sts get-caller-identity`; the emulator account ID should be
+`000000000000`.
+
+After reviewing the plan, apply it to the local emulator:
 
 ```sh
 terraform apply
 ```
 
+The Lambda resource expects the handler `lambda_function.lambda_handler` and a
+Python 3.10 deployment package. The deployment archive is stored at
+`apps/build/lambda_function.zip` and contains the handler at the ZIP root.
+Rebuild it if you change the handler.
+The Terraform configuration currently uses a fixed placeholder
+`source_code_hash`, so update it to the archive's actual hash if Terraform needs
+to detect package changes.
+
 ## Repository layout
 
 ```text
-apps/src/                 Python Lambda handler and deployment archive
+apps/src/                 Python Lambda handler
+apps/build/               Local Lambda deployment archive
 docker/                   Container definitions, Compose file, and Makefile
 terraform/                AWS provider configuration and Lambda example
 ```
