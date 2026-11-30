@@ -1,4 +1,4 @@
-# Local AWS Evaluator
+# Local AWS Emulator
 
 A local development environment for exercising AWS-compatible workflows against
 AWS Emulator, with a StackPort web UI and a small
