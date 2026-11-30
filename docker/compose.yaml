@@ -19,6 +19,14 @@ services:
       - "8080:8080"
     volumes:
       - aws_config:/root/.aws/
+    environment:
+      # Reach the emulator through its published host port using a loopback
+      # name, so StackPort auto-discovers the credentials and CA from the
+      # shared ~/.aws/emulator/<port>/ directory and the TLS cert matches.
+      AWS_ENDPOINT_URL: https://localhost:9297
+      AWS_DEFAULT_REGION: us-east-1
+    extra_hosts:
+      - "localhost:host-gateway"
     restart: unless-stopped
     depends_on:
       aws-emulator:
