@@ -1,0 +1,28 @@
+services:
+  aws-emulator:
+    image: localhost/aws-emulator:latest
+    ports:
+      - "9297:9297"
+    volumes:
+      - aws_config:/home/emulator/.aws/
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsk https://127.0.0.1:9297/__admin/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  stackport:
+    image: davireis/stackport:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - aws_config:/root/.aws/
+    restart: unless-stopped
+    depends_on:
+      aws-emulator:
+        condition: service_healthy
+
+volumes:
+  aws_config:
